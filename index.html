@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Clean Energy Challenge | Periyar Science &amp; Technology Centre</title>
+<style>
+  :root{
+    --bg1:#071427; --bg2:#0d2340; --accent:#ffb703; --accent2:#2ec4b6;
+    --good:#2ec4b6; --bad:#e63946; --card:#0f2a4a; --card-border:#1c4a78;
+    --text:#eaf2ff; --text-dim:#9db4d4;
+  }
+  *{box-sizing:border-box; margin:0; padding:0; user-select:none; -webkit-user-select:none;}
+  html,body{width:100%; height:100%; overflow:hidden; font-family:'Segoe UI',Arial,sans-serif; background:radial-gradient(circle at 50% 20%,var(--bg2),var(--bg1)); color:var(--text);}
+  #app{position:relative; width:100vw; height:100vh;}
+
+  /* ---------- shared ---------- */
+  .screen{position:absolute; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center;}
+  .screen.active{display:flex;}
+  .ta{font-size:0.62em; color:var(--text-dim); display:block; font-weight:400; margin-top:2px;}
+  .tamil{font-family:'Noto Sans Tamil','Latha',sans-serif;}
+
+  /* video / camera (hidden, used only for tracking) */
+  #video{position:absolute; opacity:0; pointer-events:none; width:1px; height:1px;}
+
+  /* cursor */
+  #cursor{
+    position:fixed; width:34px; height:34px; border-radius:50%;
+    border:3px solid var(--accent); background:rgba(255,183,3,0.15);
+    transform:translate(-50%,-50%); pointer-events:none; z-index:9999;
+    transition:width .1s,height .1s,background .1s,border-color .1s;
+    display:none;
+  }
+  #cursor.pinched{background:rgba(46,196,182,0.35); border-color:var(--good); width:26px; height:26px;}
+  #cursor.show{display:block;}
+
+  /* top bar */
+  #topbar{position:absolute; top:0; left:0; right:0; height:70px; display:flex; align-items:center; justify-content:center; gap:14px; z-index:50;}
+  .dot{width:16px; height:16px; border-radius:50%; background:#1c3a5e; border:2px solid #2c5a8e; transition:all .3s;}
+  .dot.done{background:var(--good); border-color:var(--good);}
+  .dot.current{background:var(--accent); border-color:var(--accent); transform:scale(1.25);}
+
+  /* admin reset (staff only, low opacity corner tap) */
+  #adminReset{position:absolute; top:8px; left:8px; width:38px; height:38px; opacity:0.12; z-index:99; cursor:pointer; font-size:22px; display:flex; align-items:center; justify-content:center;}
+  #adminReset:hover{opacity:0.5;}
+
+  #fsBtn{position:absolute; top:8px; right:8px; width:38px; height:38px; opacity:0.25; z-index:99; cursor:pointer; font-size:20px; display:flex; align-items:center; justify-content:center; background:rgba(255,255,255,0.05); border-radius:8px;}
+  #fsBtn:hover{opacity:0.7;}
+
+  /* ---------- ATTRACT ---------- */
+  #attract-screen h1{font-size:3.2em; text-align:center; text-shadow:0 0 30px rgba(255,183,3,0.5);}
+  #attract-screen h1 .tamil{display:block; font-size:0.5em; color:var(--accent2); margin-top:6px;}
+  #attract-screen p.sub{margin-top:18px; font-size:1.3em; color:var(--text-dim); text-align:center;}
+  #attract-screen p.sub .tamil{font-size:0.85em;}
+  .float-icons{display:flex; gap:40px; margin:50px 0;}
+  .float-icons svg{width:90px; height:90px; animation:float 3s ease-in-out infinite;}
+  .float-icons svg:nth-child(2){animation-delay:.4s;}
+  .float-icons svg:nth-child(3){animation-delay:.8s;}
+  .float-icons svg:nth-child(4){animation-delay:1.2s;}
+  .float-icons svg:nth-child(5){animation-delay:1.6s;}
+  @keyframes float{0%,100%{transform:translateY(0);}50%{transform:translateY(-16px);}}
+
+  #startPad{
+    margin-top:20px; width:220px; height:220px; border-radius:50%;
+    border:4px dashed var(--accent); display:flex; align-items:center; justify-content:center;
+    flex-direction:column; text-align:center; font-size:1.1em; position:relative;
+  }
+  #startPad .prog-ring{position:absolute; inset:-4px; border-radius:50%;}
+  #startPad svg{width:60px; height:60px; margin-bottom:8px;}
+
+  /* ---------- SESSION ---------- */
+  #session-screen{padding-top:70px;}
+  #problemTitle{text-align:center; font-size:1.7em; margin:10px 0 4px;}
+  #problemTitle .tamil{font-size:0.65em;}
+
+  #sceneWrap{width:82vw; max-width:1000px; height:38vh; background:rgba(255,255,255,0.03); border:2px solid var(--card-border); border-radius:18px; position:relative; overflow:hidden; margin-top:10px;}
+  #sceneWrap svg{width:100%; height:100%;}
+
+  #feedbackBanner{
+    position:absolute; top:8px; left:50%; transform:translateX(-50%) translateY(-60px);
+    background:var(--good); color:#04241f; font-weight:700; padding:10px 26px; border-radius:30px;
+    opacity:0; transition:all .3s; font-size:1.1em; z-index:60;
+  }
+  #feedbackBanner.wrong{background:var(--bad); color:#2a0808;}
+  #feedbackBanner.show{opacity:1; transform:translateX(-50%) translateY(0);}
+
+  #optionsRow{display:flex; gap:36px; margin-top:26px;}
+  .option-card{
+    width:170px; height:190px; background:var(--card); border:3px solid var(--card-border);
+    border-radius:16px; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:8px; position:relative; transition:transform .12s, box-shadow .12s, border-color .12s;
+    cursor:grab;
+  }
+  .option-card.hover{border-color:var(--accent); box-shadow:0 0 25px rgba(255,183,3,0.4); transform:scale(1.04);}
+  .option-card.dragging{position:fixed; z-index:500; transition:none; box-shadow:0 10px 30px rgba(0,0,0,0.5); cursor:grabbing;}
+  .option-card.wrong-shake{animation:shake .5s;}
+  .option-card.faded{opacity:0.25; pointer-events:none;}
+  .option-card svg{width:80px; height:80px;}
+  .option-card .lbl{font-size:1em; text-align:center; font-weight:600;}
+  .option-card .lbl .tamil{font-size:0.75em; display:block; color:var(--text-dim); margin-top:2px;}
+  @keyframes shake{0%,100%{transform:translateX(0);}20%{transform:translateX(-14px);}40%{transform:translateX(12px);}60%{transform:translateX(-8px);}80%{transform:translateX(6px);}}
+
+  .slot-hint{fill:none; stroke:#3a6ea5; stroke-width:3; stroke-dasharray:8 6; opacity:0.85;}
+  .slot-hint.glow{stroke:var(--accent); opacity:1;}
+
+  #hintText{margin-top:14px; color:var(--text-dim); font-size:1em; text-align:center;}
+  #hintText .tamil{font-size:0.8em; display:block;}
+
+  /* ---------- COMPLETE ---------- */
+  #complete-screen h1{font-size:2.6em; text-align:center;}
+  #complete-screen h1 .tamil{display:block; font-size:0.55em; color:var(--accent2); margin-top:6px;}
+  #complete-screen .stars{display:flex; gap:14px; margin:30px 0; font-size:3em;}
+  #complete-screen p{color:var(--text-dim); font-size:1.15em; text-align:center;}
+</style>
+</head>
+<body>
+<div id="app">
+  <video id="video" playsinline></video>
+  <div id="cursor"></div>
+  <div id="adminReset" title="staff reset">&#9881;</div>
+  <div id="fsBtn" title="fullscreen">&#9974;</div>
+
+  <div id="topbar" style="display:none;">
+    <div class="dot" data-i="0"></div>
+    <div class="dot" data-i="1"></div>
+    <div class="dot" data-i="2"></div>
+    <div class="dot" data-i="3"></div>
+    <div class="dot" data-i="4"></div>
+  </div>
+
+  <div class="screen active" id="attract-screen">
+    <h1>Clean Energy Challenge<span class="tamil">பசுமை ஆற்றல் சவால்</span></h1>
+    <p class="sub">Pick the right green energy source to power each ecosystem<span class="tamil">சுற்றுச்சூழலை இயக்க சரியான பசுமை ஆற்றலைத் தேர்ந்தெடுக்கவும்</span></p>
+    <div class="float-icons" id="floatIcons"></div>
+    <div id="startPad">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#ffb703" stroke-width="1.8"><path d="M7 11V7a2 2 0 1 1 4 0v3M11 10.5V5a2 2 0 1 1 4 0v6M15 10.5V7a2 2 0 1 1 4 0v6c0 4-2.5 8-7 8s-6-3-7.3-5.7C4 14 3 12.5 3.5 11.3c.5-1.2 2-1.2 2.6-.3L7 12"/></svg>
+      <div>Pinch here to start<span class="tamil">தொடங்க இங்கே பிஞ்ச் செய்யவும்</span></div>
+    </div>
+  </div>
+
+  <div class="screen" id="session-screen">
+    <div id="problemTitle"></div>
+    <div id="sceneWrap">
+      <div id="feedbackBanner"></div>
+      <svg id="sceneSvg" viewBox="0 0 800 320"></svg>
+    </div>
+    <div id="hintText"></div>
+    <div id="optionsRow"></div>
+  </div>
+
+  <div class="screen" id="complete-screen">
+    <h1>Great Job, Ecologist!<span class="tamil">அருமை, சுற்றுச்சூழல் விஞ்ஞானி!</span></h1>
+    <div class="stars">🌱☀️💨🌊🌎</div>
+    <p>You successfully powered all 5 zones with sustainable energy!<br><span class="tamil">நீங்கள் 5 மண்டலங்களுக்கும் வெற்றிகரமாக பசுமை ஆற்றல் அளித்துவிட்டீர்கள்</span></p>
+    <p style="margin-top:30px; font-size:0.9em;">Returning to start...<span class="tamil">தொடக்கத்திற்கு திரும்புகிறது...</span></p>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+
+<script>
+/* =========================================================================
+   CLEAN ENERGY GESTURE KIOSK
+   Periyar Science & Technology Centre
+   ========================================================================= */
+
+/* ---------------- RENEWABLE ENERGY ASSET ICONS ---------------- */
+const ICONS = {
+  solar: `<svg viewBox="0 0 100 100"><circle cx="50" cy="40" r="18" fill="#ffb703"/><path d="M50 10 V20 M50 60 V70 M20 40 H30 M70 40 H80" stroke="#ffb703" stroke-width="4"/><rect x="25" y="70" width="50" height="20" rx="3" fill="#2c5a8e"/><line x1="38" y1="70" x2="38" y2="90" stroke="#0f2a4a"/><line x1="62" y1="70" x2="62" y2="90" stroke="#0f2a4a"/></svg>`,
+  wind: `<svg viewBox="0 0 100 100"><line x1="50" y1="90" x2="50" y2="45" stroke="#8d99ae" stroke-width="5"/><circle cx="50" cy="45" r="4" fill="#2ec4b6"/><path d="M50 45 Q30 30 25 40 T50 45 Q65 25 60 15 T50 45 Q60 65 70 65 T50 45" fill="none" stroke="#2ec4b6" stroke-width="4"/></svg>`,
+  hydro: `<svg viewBox="0 0 100 100"><path d="M15 75 Q30 55 50 75 T85 75" fill="none" stroke="#2ec4b6" stroke-width="6"/><path d="M15 55 Q30 35 50 55 T85 55" fill="none" stroke="#3a6ea5" stroke-width="4"/><polygon points="40,20 60,20 65,50 35,50" fill="#8d99ae"/></svg>`,
+  geothermal: `<svg viewBox="0 0 100 100"><path d="M20 85 L80 85 L70 50 L30 50 Z" fill="#5a3d00"/><path d="M40 45 Q45 25 43 15 M50 45 Q55 30 53 20 M60 45 Q65 25 63 15" fill="none" stroke="#e63946" stroke-width="3" stroke-linecap="round"/></svg>`,
+  biomass: `<svg viewBox="0 0 100 100"><path d="M30 80 Q50 30 70 80 Z" fill="#2b9348"/><circle cx="42" cy="55" r="5" fill="#ffb703"/><circle cx="58" cy="62" r="4" fill="#ffb703"/><path d="M45 40 Q50 20 55 40" stroke="#b5651d" stroke-width="3" fill="none"/></svg>`,
+  coal: `<svg viewBox="0 0 100 100"><polygon points="20,80 40,40 60,40 80,80" fill="#222"/><rect x="42" y="25" width="16" height="20" fill="#4a5568"/><path d="M50 25 Q55 10 60 15" stroke="#e63946" stroke-width="3" fill="none"/></svg>`,
+  oil: `<svg viewBox="0 0 100 100"><rect x="35" y="30" width="30" height="55" rx="5" fill="#222"/><path d="M50 15 L50 30" stroke="#222" stroke-width="4"/></svg>`
+};
+
+/* ---------------- 5 ECOSYSTEM ECO-PROBLEMS ---------------- */
+const PROBLEMS = [
+[
+  {
+    title:{en:"Provide electricity to a sunny desert base camp", ta:"வெப்பமான பாலைவன முகாமிற்கு மின்சாரம் வழங்கவும்"},
+    hint:{en:"Look for something that absorbs heavy, direct sunlight", ta:"நேரடி சூரிய ஒளியை உறிஞ்சும் கருவியைத் தேடுங்கள்"},
+    options:[
+      {key:"solar", en:"Solar Panel", ta:"சூரிய மின் தகடு", correct:true},
+      {key:"hydro", en:"Hydro Dam", ta:"நீர் மின் நிலையம்", correct:false},
+      {key:"coal", en:"Coal Plant", ta:"நிலக்கரி ஆலை", correct:false}
+    ],
+    scene:(solved)=>`
+      <line x1="20" y1="260" x2="780" y2="260" stroke="#ffb703" stroke-width="4"/>
+      <path d="M 20 260 Q 200 180 400 260 T 780 260" fill="#ffe3a8" opacity="0.5"/>
+      <g transform="translate(120,180)">
+        <polygon points="30,80 80,40 130,80" fill="#457b9d"/>
+        <polygon points="55,80 80,55 105,80" fill="#1d3557"/>
+      </g>
+      <circle cx="680" cy="80" r="30" fill="#ffb703" opacity="0.9"/>
+      <rect x="450" y="160" width="120" height="90" rx="10" class="slot-hint ${solved?'':'glow'}"/>
+      ${solved?`<path d="M 510 210 L 250 220" stroke="#2ec4b6" stroke-width="3" stroke-dasharray="5 5"/>
+      <g transform="translate(455, 165)">
+         <rect x="0" y="5" width="110" height="60" rx="4" fill="#2c5a8e"/>
+         <circle cx="55" cy="35" r="15" fill="#ffb703"/>
+      </g>
+      <circle cx="200" cy="150" r="20" fill="rgba(46,196,182,0.4)"/>`:''}
+    `
+  }
+],
+[
+  {
+    title:{en:"Capture power on this windy, gusty coastal hill", ta:"காற்று வீசும் கடலோர மலையில் ஆற்றலைச் சேகரிக்கவும்"},
+    hint:{en:"What uses huge spinning blades to catch moving air?", ta:"காற்றைப் பிடிக்க பெரிய சுழலும் இறக்கைகளைப் பயன்படுத்துவது எது?"},
+    options:[
+      {key:"wind", en:"Wind Turbine", ta:"காற்றாலை", correct:true},
+      {key:"biomass", en:"Biomass Plant", ta:"உயிர்வேதியியல் ஆலை", correct:false},
+      {key:"oil", en:"Oil Rig", ta:"எண்ணெய் கிணறு", correct:false}
+    ],
+    scene:(solved)=>`
+      <line x1="20" y1="270" x2="780" y2="270" stroke="#2c5a8e" stroke-width="4"/>
+      <path d="M 20 270 Q 150 250 300 270 T 600 270" fill="none" stroke="#2ec4b6" stroke-width="3"/>
+      <path d="M 450 270 Q 600 130 780 270 Z" fill="#1c4a78"/>
+      <path d="M 60 80 Q 140 70 220 90 M 80 130 Q 180 120 260 140" fill="none" stroke="#eaf2ff" opacity="0.3" stroke-width="3"/>
+      <circle cx="610" cy="140" r="40" class="slot-hint ${solved?'':'glow'}"/>
+      ${solved?`
+      <g transform="translate(610,140)">
+        <line x1="0" y1="0" x2="0" y2="110" stroke="#fff" stroke-width="6"/>
+        <g style="animation: spin 3s linear infinite; transform-origin: 0px 0px;">
+          <line x1="0" y1="0" x2="0" y2="-45" stroke="#2ec4b6" stroke-width="4"/>
+          <line x1="0" y1="0" x2="38" y2="22" stroke="#2ec4b6" stroke-width="4"/>
+          <line x1="0" y1="0" x2="-38" y2="22" stroke="#2ec4b6" stroke-width="4"/>
+        </g>
+      </g>
+      <style>@keyframes spin{100%{transform:rotate(360deg);}}</style>
+      `:''}
+    `
+  }
+],
+[
+  {
+    title:{en:"Harness the energy of a fast rushing mountain river water", ta:"மலையிலிருந்து வேகமாக பாயும் ஆற்றின் ஆற்றலைப் பயன்படுத்துங்கள்"},
+    hint:{en:"Use a structural blockade to route high-pressure flow", ta:"அதிக அழுத்த நீர் ஓட்டத்தை கட்டுப்படுத்தும் அமைப்பை பயன்படுத்தவும்"},
+    options:[
+      {key:"hydro", en:"Hydroelectric Dam", ta:"நீர் மின் நிலையம்", correct:true},
+      {key:"solar", en:"Solar Panel", ta:"சூரிய மின் தகடு", correct:false},
+      {key:"geothermal", en:"Geothermal", ta:"புவி வெப்ப ஆற்றல்", correct:false}
+    ],
+    scene:(solved)=>`
+      <line x1="20" y1="270" x2="780" y2="270" stroke="#2c5a8e" stroke-width="4"/>
+      <polygon points="50,270 180,100 320,270" fill="#0f2a4a"/>
+      <path d="M 180 210 Q 300 230 780 210" fill="none" stroke="#2ec4b6" stroke-width="24" opacity="0.8"/>
+      <rect x="420" y="160" width="100" height="90" class="slot-hint ${solved?'':'glow'}"/>
+      ${solved?`
+        <rect x="420" y="160" width="100" height="90" fill="#8d99ae" rx="5"/>
+        <path d="M 450 180 L 450 250 M 490 180 L 490 250" stroke="#1d3557" stroke-width="6"/>
+        <circle cx="540" cy="220" r="6" fill="#fff" opacity="0.7"/>
+        <circle cx="560" cy="230" r="4" fill="#fff" opacity="0.9"/>
+      `:''}
+    `
+  }
+],
+[
+  {
+    title:{en:"Tap into volatile subterranean tectonic steam heat vents", ta:"பூமிக்கு அடியில் இருக்கும் எரிமலை நீராவி வெப்பத்தைப் பயன்படுத்தவும்"},
+    hint:{en:"Deep pipes drilled straight into hot rock layers work best", ta:"சூடான பாறை அடுக்குகளில் துளையிடும் குழாய் வடிவமைப்பு தேவை"},
+    options:[
+      {key:"geothermal", en:"Geothermal Plant", ta:"புவி வெப்ப ஆற்றல்", correct:true},
+      {key:"wind", en:"Wind Turbine", ta:"காற்றாலை", correct:false},
+      {key:"biomass", en:"Biomass Plant", ta:"உயிர்வேதியியல் ஆலை", correct:false}
+    ],
+    scene:(solved)=>`
+      <line x1="20" y1="200" x2="780" y2="200" stroke="#5a3d00" stroke-width="8"/>
+      <rect x="20" y="204" width="760" height="100" fill="#3a2200"/>
+      <ellipse cx="400" cy="280" rx="120" ry="25" fill="#e63946" opacity="0.8"/>
+      <path d="M 360 250 Q 350 180 370 120" fill="none" stroke="#9db4d4" stroke-width="4" stroke-dasharray="6 4"/>
+      <rect x="480" y="100" width="110" height="92" class="slot-hint ${solved?'':'glow'}"/>
+      ${solved?`
+        <g transform="translate(485, 105)">
+          <rect x="5" y="40" width="90" height="45" fill="#7f8c8d"/>
+          <rect x="25" y="85" width="12" height="80" fill="#bdc3c7"/>
+          <rect x="55" y="85" width="12" height="80" fill="#bdc3c7"/>
+        </g>
+        <path d="M 540 100 L 540 50 L 700 50" fill="none" stroke="#2ec4b6" stroke-width="3"/>
+      `:''}
+    `
+  }
+],
+[
+  {
+    title:{en:"Convert farm waste & biomass safely into electricity", ta:"விவசாயக் கழிவுகளிலிருந்து மின்சாரம் தயாரிக்கவும்"},
+    hint:{en:"Decomposing organic matter generates capture-ready methane gas", ta:"மட்கும் குப்பைகள் எரிக்கக்கூடிய இயற்கை வாயுவை உருவாக்குகின்றன"},
+    options:[
+      {key:"biomass", en:"Biomass Plant", ta:"உயிர்வேதியியல் ஆலை", correct:true},
+      {key:"solar", en:"Solar Panel", ta:"சூரிய மின் தகடு", correct:false},
+      {key:"oil", en:"Oil Rig", ta:"எண்ணெய் கிணறு", correct:false}
+    ],
+    scene:(solved)=>`
+      <line x1="20" y1="260" x2="780" y2="260" stroke="#2b9348" stroke-width="4"/>
+      <g transform="translate(60,140)">
+        <rect x="10" y="40" width="50" height="80" fill="#d90429"/>
+        <polygon points="5,40 35,10 65,40" fill="#2b2d42"/>
+        <circle cx="100" cy="100" r="16" fill="#ffb703"/>
+        <circle cx="125" cy="105" r="14" fill="#ffb703"/>
+      </g>
+      <rect x="400" y="140" width="130" height="110" rx="8" class="slot-hint ${solved?'':'glow'}"/>
+      ${solved?`
+        <g transform="translate(405,145)">
+           <rect x="10" y="30" width="100" height="70" fill="#2b9348" rx="6"/>
+           <path d="M 40 30 L 40 10 L 60 10 L 60 30" fill="none" stroke="#222" stroke-width="4"/>
+           <circle cx="60" cy="65" r="14" fill="#ffb703" opacity="0.7"/>
+        </g>
+      `:''}
+    `
+  }
+]
+];
+
+/* ---------------- STATE ENGINE & KIOSK DRAG-DROP FLOW ---------------- */
+let state = {
+  screen:'attract',
+  problemIndex:0,
+  solvedCurrent:false,
+  pinchHold:0,
+  optionEls:[],
+  draggingEl:null,
+  dragOffset:{x:0,y:0},
+  startPadHold:0,
+};
+
+const $ = sel=>document.querySelector(sel);
+const attractScreen = $('#attract-screen');
+const sessionScreen = $('#session-screen');
+const completeScreen = $('#complete-screen');
+const topbar = $('#topbar');
+const cursorEl = $('#cursor');
+
+/* float icons setup on landing home screen */
+(function initFloatIcons(){
+  const keys = ['solar','wind','hydro','geothermal','biomass'];
+  $('#floatIcons').innerHTML = keys.map(k=>ICONS[k]).join('');
+})();
+
+function showScreen(name){
+  [attractScreen,sessionScreen,completeScreen].forEach(s=>s.classList.remove('active'));
+  if(name==='attract'){attractScreen.classList.add('active'); topbar.style.display='none';}
+  if(name==='session'){sessionScreen.classList.add('active'); topbar.style.display='flex';}
+  if(name==='complete'){completeScreen.classList.add('active'); topbar.style.display='none';}
+  state.screen = name;
+}
+
+function updateDots(){
+  document.querySelectorAll('.dot').forEach((d,i)=>{
+    d.classList.remove('done','current');
+    if(i < state.problemIndex) d.classList.add('done');
+    else if(i === state.problemIndex) d.classList.add('current');
+  });
+}
+
+function loadProblem(idx){
+  state.problemIndex = idx;
+  state.solvedCurrent = false;
+  updateDots();
+  const p = PROBLEMS[idx][0];
+  $('#problemTitle').innerHTML = `${p.title.en}<span class="tamil">${p.title.ta}</span>`;
+  $('#hintText').innerHTML = `${p.hint.en}<span class="tamil">${p.hint.ta}</span>`;
+  renderScene(p, false);
+
+  // shuffle choices cleanly
+  const opts = [...p.options].sort(()=>Math.random()-0.5);
+  const row = $('#optionsRow');
+  row.innerHTML = '';
+  state.optionEls = [];
+  opts.forEach(o=>{
+    const card = document.createElement('div');
+    card.className = 'option-card';
+    card.dataset.correct = o.correct ? '1':'0';
+    card.innerHTML = `${ICONS[o.key]}<div class="lbl">${o.en}<span class="tamil">${o.ta}</span></div>`;
+    row.appendChild(card);
+    state.optionEls.push(card);
+  });
+}
+
+function renderScene(p, solved){
+  $('#sceneSvg').innerHTML = p.scene(solved);
+}
+
+function flashBanner(correct){
+  const b = $('#feedbackBanner');
+  b.textContent = correct
+    ? 'Correct! Power Grid Active  •  சரியானது! மின்சாரம் இணைக்கப்பட்டது'
+    : 'Incompatible System  •  வேறு ஆற்றலை முயற்சிக்கவும்';
+  b.classList.toggle('wrong', !correct);
+  b.classList.add('show');
+  setTimeout(()=>b.classList.remove('show'), 1600);
+}
+
+function solveCurrent(){
+  state.solvedCurrent = true;
+  const p = PROBLEMS[state.problemIndex][0];
+  renderScene(p, true);
+  state.optionEls.forEach(el=>el.classList.add('faded'));
+  flashBanner(true);
+  setTimeout(()=>{
+    if(state.problemIndex < PROBLEMS.length-1){
+      loadProblem(state.problemIndex+1);
+    } else {
+      updateDots();
+      document.querySelectorAll('.dot').forEach(d=>d.classList.add('done'));
+      showScreen('complete');
+      setTimeout(()=>{ showScreen('attract'); }, 6000);
+    }
+  }, 2600);
+}
+
+function wrongTry(cardEl, origRect){
+  cardEl.classList.add('wrong-shake');
+  flashBanner(false);
+  setTimeout(()=>{
+    cardEl.classList.remove('dragging','wrong-shake');
+    cardEl.style.left=''; cardEl.style.top=''; cardEl.style.width=''; cardEl.style.height='';
+    cardEl.style.position='';
+  }, 500);
+}
+
+/* ---------------- GESTURE DELEGATION DISPATCH ENGINE ---------------- */
+function pointerDown(x,y){
+  if(state.screen==='attract'){
+    const pad = $('#startPad');
+    const r = pad.getBoundingClientRect();
+    if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom){
+      showScreen('session');
+      loadProblem(0);
+    }
+    return;
+  }
+  if(state.screen==='session' && !state.solvedCurrent){
+    for(const el of state.optionEls){
+      if(el.classList.contains('faded')) continue;
+      const r = el.getBoundingClientRect();
+      if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom){
+        state.draggingEl = el;
+        state.origRect = r;
+        state.dragOffset = {x:x-r.left, y:y-r.top};
+        el.classList.add('dragging');
+        el.style.position='fixed';
+        el.style.width = r.width+'px';
+        el.style.height = r.height+'px';
+        el.style.left = r.left+'px';
+        el.style.top = r.top+'px';
+        break;
+      }
+    }
+  }
+}
+function pointerMove(x,y){
+  if(state.draggingEl){
+    state.draggingEl.style.left = (x-state.dragOffset.x)+'px';
+    state.draggingEl.style.top = (y-state.dragOffset.y)+'px';
+  }
+  if(state.screen==='session' && !state.draggingEl){
+    state.optionEls.forEach(el=>{
+      const r = el.getBoundingClientRect();
+      const inside = x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;
+      el.classList.toggle('hover', inside);
+    });
+  }
+}
+function pointerUp(x,y){
+  if(state.draggingEl){
+    const el = state.draggingEl;
+    const sceneR = $('#sceneWrap').getBoundingClientRect();
+    const overScene = x>=sceneR.left&&x<=sceneR.right&&y>=sceneR.top&&y<=sceneR.bottom;
+    if(overScene){
+      if(el.dataset.correct==='1'){
+        el.classList.remove('dragging');
+        el.style.opacity='0';
+        solveCurrent();
+      } else {
+        wrongTry(el, state.origRect);
+      }
+    } else {
+      el.classList.remove('dragging');
+      el.style.position=''; el.style.left=''; el.style.top=''; el.style.width=''; el.style.height='';
+    }
+    state.draggingEl = null;
+  }
+}
+
+/* ---------------- MEDIAPIPE CAMERA CONFIGURATION HANDS ---------------- */
+let lastPinch = false;
+function onResults(results){
+  if(!results.multiHandLandmarks || results.multiHandLandmarks.length===0){
+    cursorEl.classList.remove('show');
+    if(lastPinch){ pointerUp(0,0); lastPinch=false; }
+    return;
+  }
+  const lm = results.multiHandLandmarks[0];
+  const wrist = lm[0], indexTip = lm[8], thumbTip = lm[4], middleMcp = lm[9];
+
+  const x = (1 - indexTip.x) * window.innerWidth;
+  const y = indexTip.y * window.innerHeight;
+
+  cursorEl.classList.add('show');
+  cursorEl.style.left = x+'px';
+  cursorEl.style.top = y+'px';
+
+  const handSize = Math.hypot(wrist.x-middleMcp.x, wrist.y-middleMcp.y);
+  const pinchDist = Math.hypot(indexTip.x-thumbTip.x, indexTip.y-thumbTip.y);
+  const pinching = handSize>0 && (pinchDist/handSize) < 0.55;
+
+  cursorEl.classList.toggle('pinched', pinching);
+
+  if(pinching && !lastPinch){ pointerDown(x,y); }
+  else if(pinching && lastPinch){ pointerMove(x,y); }
+  else if(!pinching && lastPinch){ pointerUp(x,y); }
+
+  lastPinch = pinching;
+}
+
+async function initCamera(){
+  const videoEl = $('#video');
+  try{
+    const hands = new Hands({locateFile:(f)=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`});
+    hands.setOptions({maxNumHands:1, modelComplexity:1, minDetectionConfidence:0.65, minTrackingConfidence:0.6});
+    hands.onResults(onResults);
+    const camera = new Camera(videoEl, {
+      onFrame: async ()=>{ await hands.send({image:videoEl}); },
+      width:640, height:480
+    });
+    camera.start();
+  }catch(e){
+    console.warn('Camera pipeline down, activating standard mouse testing fallback.', e);
+    enableMouseFallback();
+  }
+}
+
+function enableMouseFallback(){
+  let mouseDown=false;
+  document.addEventListener('mousemove',(e)=>{
+    cursorEl.classList.add('show');
+    cursorEl.style.left=e.clientX+'px'; cursorEl.style.top=e.clientY+'px';
+    if(mouseDown) pointerMove(e.clientX,e.clientY);
+  });
+  document.addEventListener('mousedown',(e)=>{ mouseDown=true; cursorEl.classList.add('pinched'); pointerDown(e.clientX,e.clientY); });
+  document.addEventListener('mouseup',(e)=>{ mouseDown=false; cursorEl.classList.remove('pinched'); pointerUp(e.clientX,e.clientY); });
+}
+
+/* ---------------- ADMIN / OPERATIONAL KIOSK UTILITIES ---------------- */
+$('#adminReset').addEventListener('click', ()=>{ showScreen('attract'); });
+$('#fsBtn').addEventListener('click', ()=>{
+  if(!document.fullscreenElement) document.documentElement.requestFullscreen().catch(()=>{});
+  else document.exitFullscreen();
+});
+
+showScreen('attract');
+if(typeof Hands !== 'undefined' && typeof Camera !== 'undefined'){
+  initCamera();
+} else {
+  window.addEventListener('load', ()=>{
+    if(typeof Hands !== 'undefined' && typeof Camera !== 'undefined') initCamera();
+    else enableMouseFallback();
+  });
+}
+</script>
+</body>
+</html>
